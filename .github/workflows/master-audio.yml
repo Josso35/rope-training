@@ -1,0 +1,81 @@
+name: Master training audio
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/master-audio.yml'
+permissions:
+  contents: write
+jobs:
+  master:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Export original timer signals
+        run: |
+          node <<'JS'
+          const fs=require('fs');
+          const html=fs.readFileSync('index.html','utf8');
+          const code=html.slice(html.indexOf('const CUES='),html.indexOf('function setPlaybackSession'));
+          const clips=Function('window','btoa',code+'return Object.fromEntries(Object.keys(CUES).map(k=>[k,toneURL(k)]))')({},s=>Buffer.from(s,'binary').toString('base64'));
+          fs.writeFileSync('/tmp/rope-cues.json',JSON.stringify(clips));
+          JS
+      - name: Master clips and verify decoding
+        run: |
+          python3 - <<'PY'
+          import json,base64,subprocess,tempfile,pathlib,math
+          def load(path,prefix):
+              return json.loads(pathlib.Path(path).read_text().strip()[len(prefix):-1])
+          def save(path,prefix,obj):
+              pathlib.Path(path).write_text(prefix+json.dumps(obj,ensure_ascii=False,separators=(',',':'))+';\n')
+          stats=[]
+          with tempfile.TemporaryDirectory() as d:
+              d=pathlib.Path(d)
+              def master(clip,kind):
+                  fmt='wav' if 'audio/wav' in clip.split(',')[0] else 'mp3'
+                  src=d/('input.'+fmt);src.write_bytes(base64.b64decode(clip.split(',',1)[1]))
+                  out=d/'out.mp3'
+                  duration=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',str(src)]))
+                  if not math.isfinite(duration) or duration<=0: raise ValueError('Invalid duration')
+                  fade=min(.035,duration/5)
+                  # No upward amplification of cues; limit all other signals well below clipping.
+                  filt='highpass=f=65,lowpass=f=9500,'
+                  if kind!='cue': filt+='volume=-3dB,alimiter=limit=0.50:attack=5:release=50:level=false,'
+                  filt+=f'afade=t=in:st=0:d={fade},afade=t=out:st={duration-fade}:d={fade},apad=pad_dur=0.08'
+                  subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(src),'-af',filt,'-ac','1','-ar','24000','-c:a','libmp3lame','-b:a','64k',str(out)],check=True)
+                  sec=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',str(out)]))
+                  subprocess.run(['ffmpeg','-v','error','-xerror','-i',str(out),'-f','null','-'],check=True)
+                  stats.append((kind,sec))
+                  return 'data:audio/mpeg;base64,'+base64.b64encode(out.read_bytes()).decode(),round(sec,2)
+              voices=load('voice-clips.js','window.ROPE_VOICE_CLIPS=')
+              for kind,langs in voices.items():
+                  for lang,clips in langs.items():
+                      langs[lang]=[master(c,'voice')[0] for c in clips]
+              vocab=load('vocabulary-clips.js','window.ROPE_VOCAB_CLIPS=')
+              for pair in vocab:
+                  for clip in [pair,pair['reverse']]:
+                      clip['audio'],clip['seconds']=master(clip['audio'],'vocab')
+              cues=json.loads(pathlib.Path('/tmp/rope-cues.json').read_text())
+              cues={k:master(v,'cue')[0] for k,v in cues.items()}
+              save('voice-clips.js','window.ROPE_VOICE_CLIPS=',voices)
+              save('vocabulary-clips.js','window.ROPE_VOCAB_CLIPS=',vocab)
+              save('cue-clips.js','window.ROPE_CUE_CLIPS=',cues)
+          from collections import Counter
+          print('Verified decoded clips:',Counter(k for k,_ in stats))
+          assert len(stats)==204
+          PY
+      - name: Publish mastered audio and refresh cache
+        run: |
+          python3 - <<'PY'
+          import pathlib,re
+          p=pathlib.Path('sw.js')
+          s=re.sub(r'rope-training-v(\d+)',lambda m:'rope-training-v'+str(int(m[1])+1),p.read_text(),count=1)
+          if "'./cue-clips.js'" not in s: s=s.replace("'./voice-clips.js'","'./voice-clips.js','./cue-clips.js'")
+          p.write_text(s)
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add voice-clips.js vocabulary-clips.js cue-clips.js sw.js
+          git diff --cached --quiet || git commit -m 'Master 204 audio clips with fades and conservative headroom'
+          git push
