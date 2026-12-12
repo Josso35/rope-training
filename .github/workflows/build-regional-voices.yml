@@ -1,0 +1,59 @@
+name: Build regional coaching voices
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-regional-voices.yml'
+permissions:
+  contents: write
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install edge-tts
+      - name: Generate the regional clips
+        run: |
+          node -e "const fs=require('fs');const h=fs.readFileSync('index.html','utf8');const m=h.match(/const voiceLines=(\\{[\\s\\S]*?\\n\\});/);if(!m)throw Error('Missing voice lines');fs.writeFileSync('/tmp/voice-lines.json',JSON.stringify(Function('return '+m[1])()))"
+          python3 - <<'PY'
+          import asyncio, json, base64, tempfile, pathlib, edge_tts
+          lines=json.load(open('/tmp/voice-lines.json'))
+          target=pathlib.Path('voice-clips.js')
+          prefix='window.ROPE_VOICE_CLIPS='
+          clips=json.loads(target.read_text().strip()[len(prefix):-1])
+          voices={'qc':'fr-CA-AntoineNeural','by':'de-AT-JonasNeural'}
+          async def main():
+              with tempfile.TemporaryDirectory() as d:
+                  for kind, langs in lines.items():
+                      for lang, voice in voices.items():
+                          new=[]
+                          for phrase in langs[lang]:
+                              raw=pathlib.Path(d)/'voice.mp3'
+                              for retry in range(3):
+                                  try:
+                                      await edge_tts.Communicate(phrase,voice,rate='+8%',volume='+8%').save(str(raw))
+                                      if raw.stat().st_size<1000: raise ValueError('Empty audio')
+                                      break
+                                  except Exception:
+                                      if retry==2: raise
+                                      await asyncio.sleep(2**retry)
+                              new.append('data:audio/mpeg;base64,'+base64.b64encode(raw.read_bytes()).decode())
+                          clips[kind][lang]=new
+              target.write_text(prefix+json.dumps(clips,separators=(',',':'))+';\n')
+              with open('voice-credits.txt','a') as f:
+                  f.write('Regional synthetic voices: Canadian French Antoine, Austrian German Jonas with Bavarian dialect text (approximation, not a native Bavarian voice). Generated using edge-tts.\n')
+          asyncio.run(main())
+          PY
+      - name: Commit voice clips and refresh offline cache
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('sw.js')
+          p.write_text(re.sub(r'rope-training-v(\d+)',lambda m:'rope-training-v'+str(int(m[1])+1),p.read_text(),count=1))
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add voice-clips.js voice-credits.txt sw.js
+          git diff --cached --quiet || git commit -m 'Add regional coaching audio and refresh offline cache'
+          git push
