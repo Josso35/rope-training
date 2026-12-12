@@ -12,15 +12,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 -m pip install piper-tts && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: python3 -m pip install piper-tts edge-tts && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Generate the vocabulary bank
         run: |
           python3 - <<'PY'
-          import json, subprocess, base64, tempfile, pathlib, urllib.request, wave
+          import json, subprocess, base64, tempfile, pathlib, urllib.request, wave, asyncio, edge_tts
           from piper import PiperVoice, SynthesisConfig
           pairs=json.loads(pathlib.Path('vocabulary-verbs.json').read_text())
           clips=[]
-          models={'fr':('fr/fr_FR/siwis/medium','fr_FR-siwis-medium'),'de':('de/de_DE/thorsten/medium','de_DE-thorsten-medium')}
+          models={'fr':('fr/fr_FR/siwis/medium','fr_FR-siwis-medium')}
           with tempfile.TemporaryDirectory() as d:
               d=pathlib.Path(d)
               voices={}
@@ -28,14 +28,25 @@ jobs:
                   for ext in ('.onnx','.onnx.json'):
                       urllib.request.urlretrieve('https://huggingface.co/rhasspy/piper-voices/resolve/main/'+folder+'/'+name+ext,d/(name+ext))
                   voices[lang]=PiperVoice.load(str(d/(name+'.onnx')))
+              async def german(phrase,path):
+                  for attempt in range(3):
+                      try:
+                          await edge_tts.Communicate(phrase+'.','de-DE-KatjaNeural',rate='-8%').save(str(path))
+                          if path.stat().st_size<1000: raise ValueError('Empty speech')
+                          return
+                      except Exception:
+                          if attempt==2: raise
+                          await asyncio.sleep(2**attempt)
               for de,fr in pairs:
-                  for lang,phrase in [('de',de),('fr',fr)]:
-                      with wave.open(str(d/(lang+'.wav')),'wb') as out:
-                          voices[lang].synthesize_wav(phrase,out,syn_config=SynthesisConfig(length_scale=1.0,noise_scale=0.65,noise_w_scale=0.8))
+                  with wave.open(str(d/'fr-raw.wav'),'wb') as out:
+                      voices['fr'].synthesize_wav(fr,out,syn_config=SynthesisConfig(length_scale=1.0,noise_scale=0.65,noise_w_scale=0.8))
+                  asyncio.run(german(de,d/'de-raw.mp3'))
+                  for lang,source in [('de','de-raw.mp3'),('fr','fr-raw.wav')]:
+                      subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(d/source),'-af','loudnorm=I=-18:TP=-2:LRA=7,aresample=24000','-ac','1',str(d/(lang+'.wav'))],check=True)
                   entry={'de':de,'fr':fr}
                   for direction,first,second in [('forward','de','fr'),('reverse','fr','de')]:
                       mp3=d/'pair.mp3'
-                      subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(d/(first+'.wav')),'-i',str(d/(second+'.wav')),'-f','lavfi','-t','2.8','-i','anullsrc=r=24000:cl=mono','-filter_complex','[0:a]aresample=24000,aformat=channel_layouts=mono[a];[1:a]aresample=24000,aformat=channel_layouts=mono[b];[a][2:a][b]concat=n=3:v=0:a=1,loudnorm=I=-16:TP=-1.5:LRA=7,aresample=24000[out]','-map','[out]','-b:a','32k',str(mp3)],check=True)
+                      subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(d/(first+'.wav')),'-i',str(d/(second+'.wav')),'-f','lavfi','-t','2.8','-i','anullsrc=r=24000:cl=mono','-filter_complex','[0:a]aresample=24000,aformat=channel_layouts=mono[a];[1:a]aresample=24000,aformat=channel_layouts=mono[b];[a][2:a][b]concat=n=3:v=0:a=1[out]','-map','[out]','-b:a','64k',str(mp3)],check=True)
                       sec=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',str(mp3)]))
                       clip={'seconds':round(sec,2),'audio':'data:audio/mpeg;base64,'+base64.b64encode(mp3.read_bytes()).decode()}
                       if direction=='forward': entry.update(clip)
@@ -57,5 +68,5 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add vocabulary-clips.js sw.js
-          git diff --cached --quiet || git commit -m 'Generate bidirectional offline vocabulary audio and update cache'
+          git diff --cached --quiet || git commit -m 'Regenerate vocabulary with clearer German neural speech and higher audio quality'
           git push
