@@ -32,16 +32,30 @@ jobs:
                   for lang,phrase in [('de',de),('fr',fr)]:
                       with wave.open(str(d/(lang+'.wav')),'wb') as out:
                           voices[lang].synthesize_wav(phrase,out,syn_config=SynthesisConfig(length_scale=1.0,noise_scale=0.65,noise_w_scale=0.8))
-                  mp3=d/'pair.mp3'
-                  subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(d/'de.wav'),'-i',str(d/'fr.wav'),'-f','lavfi','-t','2.8','-i','anullsrc=r=24000:cl=mono','-filter_complex','[0:a]aresample=24000,aformat=channel_layouts=mono[a];[1:a]aresample=24000,aformat=channel_layouts=mono[b];[a][2:a][b]concat=n=3:v=0:a=1,loudnorm=I=-16:TP=-1.5:LRA=7,aresample=24000[out]','-map','[out]','-b:a','32k',str(mp3)],check=True)
-                  sec=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',str(mp3)]))
-                  clips.append({'de':de,'fr':fr,'seconds':round(sec,2),'audio':'data:audio/mpeg;base64,'+base64.b64encode(mp3.read_bytes()).decode()})
+                  entry={'de':de,'fr':fr}
+                  for direction,first,second in [('forward','de','fr'),('reverse','fr','de')]:
+                      mp3=d/'pair.mp3'
+                      subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(d/(first+'.wav')),'-i',str(d/(second+'.wav')),'-f','lavfi','-t','2.8','-i','anullsrc=r=24000:cl=mono','-filter_complex','[0:a]aresample=24000,aformat=channel_layouts=mono[a];[1:a]aresample=24000,aformat=channel_layouts=mono[b];[a][2:a][b]concat=n=3:v=0:a=1,loudnorm=I=-16:TP=-1.5:LRA=7,aresample=24000[out]','-map','[out]','-b:a','32k',str(mp3)],check=True)
+                      sec=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',str(mp3)]))
+                      clip={'seconds':round(sec,2),'audio':'data:audio/mpeg;base64,'+base64.b64encode(mp3.read_bytes()).decode()}
+                      if direction=='forward': entry.update(clip)
+                      else: entry['reverse']=clip
+                  clips.append(entry)
           pathlib.Path('vocabulary-clips.js').write_text('window.ROPE_VOCAB_CLIPS='+json.dumps(clips,ensure_ascii=False,separators=(',',':'))+';\n')
           PY
       - name: Commit vocabulary bank
         run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('sw.js')
+          s=p.read_text()
+          s=re.sub(r'rope-training-v(\d+)',lambda m:'rope-training-v'+str(int(m[1])+1),s,count=1)
+          if "'./vocabulary-clips.js'" not in s: s=s.replace("'./voice-clips.js']","'./voice-clips.js','./vocabulary-clips.js']")
+          p.write_text(s)
+          PY
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add vocabulary-clips.js
-          git diff --cached --quiet || git commit -m 'Generate 60 offline German-French vocabulary pairs'
+          git add vocabulary-clips.js sw.js
+          git diff --cached --quiet || git commit -m 'Generate bidirectional offline vocabulary audio and update cache'
           git push
