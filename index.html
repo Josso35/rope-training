@@ -135,13 +135,19 @@ main{padding:8px 12px calc(14px + env(safe-area-inset-bottom))}
 .overview-body{padding:13px 2px 8px}
 .settings-reset{display:block;width:100%;margin-top:17px;border-color:var(--line);font-size:14px;min-height:44px;color:var(--muted)}
 @media(prefers-color-scheme:dark){#settingsJump:active{background:#243e30}}
-.vocab-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;margin:8px 0;padding:9px 13px;font-size:14px;min-height:44px;background:var(--paper)}.vocab-toggle strong{font-size:12px;color:var(--muted)}.vocab-toggle[aria-pressed="true"]{border:1.5px solid var(--green);color:var(--green)}.vocab-toggle[aria-pressed="true"] strong{color:var(--green)}</style><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon.svg"></head><body><main>
+.vocab-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;margin:8px 0;padding:9px 13px;font-size:14px;min-height:44px;background:var(--paper)}.vocab-toggle strong{font-size:12px;color:var(--muted)}.vocab-toggle[aria-pressed="true"]{border:1.5px solid var(--green);color:var(--green)}.vocab-toggle[aria-pressed="true"] strong{color:var(--green)}
+.vocab-panel{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:9px 0}
+.vocab-label{font-size:14px;font-weight:750;margin-bottom:7px}.vocab-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.vocab-options button{font-size:13px;font-weight:650;min-height:44px;padding:7px 4px;border-radius:8px;white-space:nowrap}
+.vocab-options button[aria-pressed="true"]{color:white;background:var(--green);border-color:var(--green)}
+#vocabNotice{font-size:12px;margin:6px 0 0}
+</style><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon.svg"></head><body><main>
 <header class="app-header"><h1>Rope Training <span id="activeLevel" class="active-level">Easy</span></h1><button id="settingsJump" class="secondary" aria-label="Workout settings">⚙ Settings</button></header>
 <div class="workout-progress"><div class="rounds" id="rounds"></div></div>
 <section class="card" id="player"><div class="row"><span class="eyebrow" id="phase">Warm-up</span><span class="tag" id="stepnum"></span></div><h2 id="exercise">Ankle & hip mobility</h2><div class="equipment-line"><div id="bandChoice" class="band-choice" hidden></div><div id="placement" class="placement"></div></div><div class="timer-controls"><div class="timer" id="timer"><svg viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="72" fill="none" stroke="var(--line)" stroke-width="8"/><circle id="arc" cx="80" cy="80" r="72" fill="none" stroke="var(--green)" stroke-width="8" stroke-linecap="round" stroke-dasharray="452.389" stroke-dashoffset="0"/></svg><div class="timertext"><div id="clock" class="clock">01:00</div><div id="state" class="state" role="status">Ready?</div><div id="prepNote" class="prep-note" hidden></div></div></div><div class="action-panel"><button id="play" class="primary">▶ Start exercise</button><div class="controls"><button id="prev" class="secondary" aria-label="Previous exercise">‹ Prev</button><button id="skip" class="secondary" aria-label="Skip exercise">Skip ›</button></div></div></div><div class="visual" id="visual"></div><ol id="quickHow" class="quick-how"></ol></section>
 <section id="finish" class="card center"><div class="eyebrow">Workout complete</div><h2>Well done!</h2><p id="result"></p><p class="muted">Drink water and let your calves recover.</p><button id="again" class="primary">Repeat workout</button></section>
 <dialog id="config" aria-labelledby="settingsTitle"><div class="row"><h2 id="settingsTitle">Customize workout</h2><button id="closeSettings" class="secondary" aria-label="Close settings">✕</button></div><div id="settings"><fieldset class="difficulty"><legend>Difficulty</legend><div class="level-options"><label><input type="radio" name="difficulty" value="easy" checked><span><b>Easy</b><small>19 min</small></span></label><label><input type="radio" name="difficulty" value="medium"><span><b>Medium</b><small>24 min</small></span></label><label><input type="radio" name="difficulty" value="hard"><span><b>Hard</b><small>28 min</small></span></label></div><p id="levelDescription" class="muted preset-description"></p></fieldset><div class="setting"><label for="ropeRoutine">Rope routine</label><select id="ropeRoutine"><option value="steady">Steady rhythm</option><option value="mixed">Mixed footwork</option></select></div><p class="muted preset-description" id="ropeDescription"></p><div class="setting"><label for="legRoutine">Leg routine</label><select id="legRoutine"><option value="stability">Runner stability</option><option value="strength">Glutes & legs</option></select></div><p class="muted preset-description" id="legDescription"></p><p class="muted"><strong>Orange band only</strong> · Light resistance for active recovery. Standing exercises only; no wall or mat. Warm-up and cool-down included.</p><button id="apply" class="primary">Apply and restart</button><p class="muted">Changing these settings resets the workout.</p><button id="reset" class="secondary settings-reset">↺ Restart current workout</button></div></dialog><div id="notice" class="muted" role="status"></div>
-<div class="plan-footer"><details id="overview"><summary><span>Workout overview</span><span id="overviewSummary" class="overview-summary"></span></summary><div class="overview-body"><div id="overviewTotal"></div><p id="overviewStructure" class="muted"></p><div id="overviewBar" class="overview-bar" aria-hidden="true"></div><div id="overviewBreakdown" class="overview-breakdown"></div><p class="muted overview-note">Timed activity only · preparation and breaks excluded.</p><div class="overview-section"><h3>Training goals</h3><p>Build cardiovascular endurance, foot coordination, ankle stability and hip strength to support running.</p><h3>Target effort</h3><p>Jump rope at a comfortable, moderate effort (5–6/10). Keep the orange band exercises easy so your breathing can recover.</p><p>Rest as long as needed before starting the next exercise. Stop if you feel knee or Achilles pain.</p></div></div></details></div><button id="vocabToggle" class="secondary vocab-toggle" aria-pressed="false"><span>♫ German vocabulary</span><strong id="vocabState">Off</strong></button><p class="muted">Timers and written instructions work offline after caching. Reference photos need an internet connection. Voice cues randomly switch between standard French, Québec French, standard German and Bavarian-style German when the regional audio pack is available. Keep this page open for audio cues; coaching audio works offline after caching; background playback depends on your phone.</p></main>
+<div class="plan-footer"><details id="overview"><summary><span>Workout overview</span><span id="overviewSummary" class="overview-summary"></span></summary><div class="overview-body"><div id="overviewTotal"></div><p id="overviewStructure" class="muted"></p><div id="overviewBar" class="overview-bar" aria-hidden="true"></div><div id="overviewBreakdown" class="overview-breakdown"></div><p class="muted overview-note">Timed activity only · preparation and breaks excluded.</p><div class="overview-section"><h3>Training goals</h3><p>Build cardiovascular endurance, foot coordination, ankle stability and hip strength to support running.</p><h3>Target effort</h3><p>Jump rope at a comfortable, moderate effort (5–6/10). Keep the orange band exercises easy so your breathing can recover.</p><p>Rest as long as needed before starting the next exercise. Stop if you feel knee or Achilles pain.</p></div></div></details></div><section class="vocab-panel"><div class="vocab-label">♫ Vocabulary</div><div class="vocab-options" role="group" aria-label="Vocabulary direction"><button id="vocabOff" class="secondary" aria-pressed="true">Off</button><button id="vocabDeFr" class="secondary" aria-pressed="false">DE → FR</button><button id="vocabFrDe" class="secondary" aria-pressed="false">FR → DE</button></div><p id="vocabNotice" class="muted" role="status" hidden></p></section><p class="muted">Timers and written instructions work offline after caching. Reference photos need an internet connection. Voice cues randomly switch between standard French, Québec French, standard German and Bavarian-style German when the regional audio pack is available. Keep this page open for audio cues; coaching audio works offline after caching; background playback depends on your phone.</p></main>
 <script src="./voice-clips.js"></script>
 <script src="./vocabulary-clips.js"></script>
 <script>
@@ -229,7 +235,7 @@ const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform===
 let mediaTone=null,voicePrimed=false,activeUtterance=null,mediaKind='',queuedVoice=null;
 const recordedVoices=window.ROPE_VOICE_CLIPS||null;
 const vocabClips=window.ROPE_VOCAB_CLIPS||[];
-let vocabEnabled=false,vocabBag=[],vocabCurrent=null,vocabNext=0;
+let vocabEnabled=false,vocabDirection='off',vocabBag=[],vocabCurrent=null,vocabNext=0;
 const toneCache=new Map();
 function toneURL(freq){
  if(toneCache.has(freq))return toneCache.get(freq);
@@ -300,19 +306,21 @@ function tickVocabulary(){
  if(mediaKind||queuedVoice||performance.now()<vocabNext)return;
  const s=steps[idx],untilCue=half?left:Math.max(0,left-s.d/2);
  if(!vocabBag.length&&vocabCurrent!==null)return;
- const i=drawVocab(),clip=vocabClips[i];
+ const i=drawVocab(),entry=vocabClips[i],clip=vocabDirection==='fr-de'?entry?.reverse:entry;
  if(!clip||untilCue<clip.seconds+0.6){vocabBag.push(i);return;}
  vocabCurrent=i;playCoachMedia(clip.audio,'vocab');
 }
-function updateVocabButton(){
- $('vocabToggle').setAttribute('aria-pressed',String(vocabEnabled));
- $('vocabState').textContent=vocabEnabled?'On':'Off';
+function setVocabDirection(direction){
+ if(direction===vocabDirection)return;
+ const msg=$('vocabNotice');
+ if(direction!=='off'&&(!vocabClips.length||(direction==='fr-de'&&!vocabClips.every(c=>c.reverse?.audio)))){msg.textContent='Audio not available yet. Reopen online to update the app.';msg.hidden=false;return;}
+ stopVocabulary(false);vocabBag=[];vocabDirection=direction;vocabEnabled=direction!=='off';msg.hidden=true;
+ for(const [id,value] of [['vocabOff','off'],['vocabDeFr','de-fr'],['vocabFrDe','fr-de']])$(id).setAttribute('aria-pressed',String(direction===value));
+ if(vocabEnabled){unlockAudio();vocabNext=0;tickVocabulary();}
 }
-$('vocabToggle').onclick=()=>{
- if(!vocabClips.length){$('notice').textContent='Vocabulary audio is not cached yet. Reopen online and try again.';return;}
- vocabEnabled=!vocabEnabled;updateVocabButton();
- if(!vocabEnabled)stopVocabulary(true);else{unlockAudio();vocabNext=0;tickVocabulary();}
-};
+$('vocabOff').onclick=()=>setVocabDirection('off');
+$('vocabDeFr').onclick=()=>setVocabDirection('de-fr');
+$('vocabFrDe').onclick=()=>setVocabDirection('fr-de');
 function signal(){beep(900);if(navigator.vibrate)try{navigator.vibrate(140)}catch(e){}}
 function renderOverview(){
  const l=LEVELS[activeConfig.level];
