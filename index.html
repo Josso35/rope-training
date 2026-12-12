@@ -221,7 +221,35 @@ document.querySelectorAll('input[name="difficulty"]').forEach(el=>el.addEventLis
 showPresets();
 let steps=[],idx=0,left=60,running=false,deadline=0,half=false,finished=false,audio=null,wakeLock=null,wakePending=false,done=new Set(),skipped=new Set(),lastPaint=-1,sessionSeconds=0,runStarted=0,preparing=false,prepDeadline=0,prepNumber=0;
 function build(){activeConfig={level:chosenLevel(),rope:$('ropeRoutine').value,legs:$('legRoutine').value};const l=LEVELS[activeConfig.level];$('activeLevel').textContent=l.name;steps=[];const add=(k,d,r=0,p=0)=>steps.push({k,d,r,p,resistance:'orange',...EX[k]});const rope=ROPE_ROUTINES[activeConfig.rope],legs=LEG_ROUTINES[activeConfig.legs];add('mobility',60);add('easy',60);for(let r=1;r<=3;r++){for(let j=0;j<l.pairs;j++){add(rope[j],l.rope,r,j*2+1);add(legs[j],l.band,r,j*2+2)}}add('cool',120,4);renderOverview();reset();}
-function beep(freq=800){if(!audio)return;try{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=freq;g.gain.setValueAtTime(.17,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.27);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.28)}catch(e){}}
+// iOS Home Screen apps can lose Web Audio output. Use a reusable native media element
+// for the beeps on iOS; all tone data is generated locally and works offline.
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let mediaTone=null,voicePrimed=false,activeUtterance=null;
+const toneCache=new Map();
+function toneURL(freq){
+ if(toneCache.has(freq))return toneCache.get(freq);
+ const rate=22050,n=Math.round(rate*.22),b=new Uint8Array(44+n*2),v=new DataView(b.buffer);
+ const str=(at,s)=>{for(let i=0;i<s.length;i++)b[at+i]=s.charCodeAt(i)};
+ str(0,'RIFF');v.setUint32(4,b.length-8,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,n*2,true);
+ for(let i=0;i<n;i++){const t=i/rate,env=Math.min(1,t/.008)*Math.exp(-t*12);v.setInt16(44+i*2,Math.round(14000*env*Math.sin(2*Math.PI*freq*t)),true)}
+ let s='';for(const byte of b)s+=String.fromCharCode(byte);
+ const url='data:audio/wav;base64,'+btoa(s);toneCache.set(freq,url);return url;
+}
+function setPlaybackSession(){if(isIOS)try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}}
+function webBeep(freq){if(!audio||audio.state!=='running')return;try{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=freq;g.gain.setValueAtTime(.17,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.27);o.connect(g);g.connect(audio.destination);o.onended=()=>{o.disconnect();g.disconnect()};o.start();o.stop(audio.currentTime+.28)}catch(e){}}
+function beep(freq=800){
+ if(!isIOS){webBeep(freq);return}
+ try{
+  setPlaybackSession();
+  if(!mediaTone){mediaTone=new Audio();mediaTone.preload='auto';mediaTone.playsInline=true;}
+  const url=toneURL(freq);if(mediaTone.src!==url)mediaTone.src=url;else mediaTone.currentTime=0;
+  const p=mediaTone.play();if(p&&p.catch)p.catch(e=>{if(e.name!=='AbortError'){webBeep(freq);if(!audio||audio.state!=='running')$('notice').textContent='Sound blocked. Reopen the app or use Safari and check media volume.'}});
+ }catch(e){webBeep(freq)}
+}
+function primeVoice(){
+ if(!isIOS||!voiceOn||voicePrimed)return;
+ try{const u=new SpeechSynthesisUtterance('Prêt.');u.lang='fr-FR';u.volume=0;activeUtterance=u;u.onerror=()=>{voicePrimed=false};voicePrimed=true;synth.speak(u)}catch(e){voicePrimed=false}
+}
 const synth=window.speechSynthesis;
 const voiceOn=!!(synth&&window.SpeechSynthesisUtterance);let lastPhrase='';
 const voiceLines={
@@ -244,7 +272,7 @@ function speakCue(kind){
   const local=voices.filter(v=>v.localService);const candidates=local.length?local:voices;
   if(candidates.length)u.voice=candidates[Math.floor(Math.random()*candidates.length)];
   u.onerror=e=>{if(e.error!=='interrupted'&&e.error!=='canceled'){$('notice').textContent='Voice unavailable. Check French and German text-to-speech voices on your phone. Beeps remain active.';}};
-  synth.speak(u);
+  activeUtterance=u;synth.speak(u);
  }catch(e){$('notice').textContent='Voice unavailable in this browser. Beeps remain active.'}
 }
 if(synth)synth.getVoices();
@@ -280,16 +308,16 @@ function stopRun(){if(running){sessionSeconds+=Math.max(0,Math.min(left,(perform
 function reset(){cancelVoice();preparing=false;prepNumber=0;running=false;finished=false;idx=0;left=steps[0].d;half=false;done=new Set();skipped=new Set();sessionSeconds=0;lastPaint=-1;paint(true)}
 function advance(complete){preparing=false;prepNumber=0;const s=steps[idx];if(running){sessionSeconds+=Math.max(0,Math.min((deadline-runStarted)/1000,(performance.now()-runStarted)/1000));running=false;}if(complete){done.add(idx);skipped.delete(idx);signal();speakCue(idx===steps.length-1?"workout":s.r>=1&&s.r<=3&&s.p===LEVELS[activeConfig.level].pairs*2?"set":"finish");}else{cancelVoice();if(!done.has(idx))skipped.add(idx);}if(idx===steps.length-1){finished=true;left=0;paint(true);return}idx++;left=steps[idx].d;half=false;lastPaint=-1;paint(true);}
 function tick(){if(preparing){const now=performance.now();if(now>=prepDeadline){preparing=false;prepNumber=0;running=true;runStarted=now;deadline=now+left*1000;speakCue('start');beep(1050);if(navigator.vibrate)try{navigator.vibrate(140)}catch(e){}paint();return}const n=Math.ceil((prepDeadline-now)/1000);if(n!==prepNumber){prepNumber=n;beep(520)}paint();return}if(!running)return;const s=steps[idx];left=Math.max(0,(deadline-performance.now())/1000);if(left<=0){advance(true);return}if(!half&&left<=s.d/2){half=true;beep(1150);speakCue(s.half?"switch":"half");if(navigator.vibrate)try{navigator.vibrate([70,50,70])}catch(e){}}paint()}
-$('play').onclick=()=>{if(preparing){preparing=false;prepNumber=0;paint();return}if(running){tick();if(running){sessionSeconds+=Math.max(0,(performance.now()-runStarted)/1000);running=false;cancelVoice();}paint();return}if(finished)return;unlockAudio();lock();cancelVoice();preparing=true;prepDeadline=performance.now()+3000;prepNumber=3;beep(520);paint();};$('skip').onclick=()=>advance(false);$('prev').onclick=()=>{if(idx===0)return;preparing=false;prepNumber=0;cancelVoice();if(running){sessionSeconds+=Math.max(0,(performance.now()-runStarted)/1000);running=false;}idx--;left=steps[idx].d;half=false;done.delete(idx);skipped.delete(idx);lastPaint=-1;paint(true)};
+$('play').onclick=()=>{if(preparing){preparing=false;prepNumber=0;paint();return}if(running){tick();if(running){sessionSeconds+=Math.max(0,(performance.now()-runStarted)/1000);running=false;cancelVoice();}paint();return}if(finished)return;unlockAudio();lock();cancelVoice();preparing=true;prepDeadline=performance.now()+3000;prepNumber=3;beep(520);primeVoice();paint();};$('skip').onclick=()=>advance(false);$('prev').onclick=()=>{if(idx===0)return;preparing=false;prepNumber=0;cancelVoice();if(running){sessionSeconds+=Math.max(0,(performance.now()-runStarted)/1000);running=false;}idx--;left=steps[idx].d;half=false;done.delete(idx);skipped.delete(idx);lastPaint=-1;paint(true)};
 $('settingsJump').onclick=()=>{restoreSettings();$('config').showModal()};$('closeSettings').onclick=()=>{$('config').close()};$('reset').onclick=()=>{if(confirm('Restart the entire workout?')){restoreSettings();reset();$('config').close();window.scrollTo({top:0,behavior:'smooth'})}};$('again').onclick=reset;$('apply').onclick=()=>{if((done.size||skipped.size||running||preparing||left!==steps[idx]?.d)&&!confirm('Replace the current workout?'))return;build();$('config').close();window.scrollTo({top:0,behavior:'smooth'})};
-function unlockAudio(){try{const A=window.AudioContext||window.webkitAudioContext;if(A){audio=audio||new A();if(audio.state==='suspended')audio.resume().catch(()=>{});}}catch(e){}}
+function unlockAudio(){setPlaybackSession();try{const A=window.AudioContext||window.webkitAudioContext;if(A){if(!audio||audio.state==='closed')audio=new A();if(audio.state!=='running')audio.resume().catch(()=>{});}}catch(e){}}
 async function lock(){
  if(wakePending||wakeLock&&!wakeLock.released||document.visibilityState!=='visible')return;
  if(!navigator.wakeLock)return;
  wakePending=true;
  try{const held=await navigator.wakeLock.request('screen');wakeLock=held;held.addEventListener('release',()=>{if(wakeLock===held)wakeLock=null;});}catch(e){}finally{wakePending=false}
 }
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){tick();lock()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){setPlaybackSession();tick();lock()}else if(isIOS){voicePrimed=false}});
 window.addEventListener('pageshow',lock);
 document.addEventListener('pointerdown',lock,{passive:true});
 build();lock();setInterval(tick,120);
