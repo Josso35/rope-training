@@ -135,14 +135,15 @@ main{padding:8px 12px calc(14px + env(safe-area-inset-bottom))}
 .overview-body{padding:13px 2px 8px}
 .settings-reset{display:block;width:100%;margin-top:17px;border-color:var(--line);font-size:14px;min-height:44px;color:var(--muted)}
 @media(prefers-color-scheme:dark){#settingsJump:active{background:#243e30}}
-</style><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon.svg"></head><body><main>
+.vocab-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;margin:8px 0;padding:9px 13px;font-size:14px;min-height:44px;background:var(--paper)}.vocab-toggle strong{font-size:12px;color:var(--muted)}.vocab-toggle[aria-pressed="true"]{border:1.5px solid var(--green);color:var(--green)}.vocab-toggle[aria-pressed="true"] strong{color:var(--green)}</style><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon.svg"></head><body><main>
 <header class="app-header"><h1>Rope Training <span id="activeLevel" class="active-level">Easy</span></h1><button id="settingsJump" class="secondary" aria-label="Workout settings">⚙ Settings</button></header>
 <div class="workout-progress"><div class="rounds" id="rounds"></div></div>
 <section class="card" id="player"><div class="row"><span class="eyebrow" id="phase">Warm-up</span><span class="tag" id="stepnum"></span></div><h2 id="exercise">Ankle & hip mobility</h2><div class="equipment-line"><div id="bandChoice" class="band-choice" hidden></div><div id="placement" class="placement"></div></div><div class="timer-controls"><div class="timer" id="timer"><svg viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="72" fill="none" stroke="var(--line)" stroke-width="8"/><circle id="arc" cx="80" cy="80" r="72" fill="none" stroke="var(--green)" stroke-width="8" stroke-linecap="round" stroke-dasharray="452.389" stroke-dashoffset="0"/></svg><div class="timertext"><div id="clock" class="clock">01:00</div><div id="state" class="state" role="status">Ready?</div><div id="prepNote" class="prep-note" hidden></div></div></div><div class="action-panel"><button id="play" class="primary">▶ Start exercise</button><div class="controls"><button id="prev" class="secondary" aria-label="Previous exercise">‹ Prev</button><button id="skip" class="secondary" aria-label="Skip exercise">Skip ›</button></div></div></div><div class="visual" id="visual"></div><ol id="quickHow" class="quick-how"></ol></section>
 <section id="finish" class="card center"><div class="eyebrow">Workout complete</div><h2>Well done!</h2><p id="result"></p><p class="muted">Drink water and let your calves recover.</p><button id="again" class="primary">Repeat workout</button></section>
 <dialog id="config" aria-labelledby="settingsTitle"><div class="row"><h2 id="settingsTitle">Customize workout</h2><button id="closeSettings" class="secondary" aria-label="Close settings">✕</button></div><div id="settings"><fieldset class="difficulty"><legend>Difficulty</legend><div class="level-options"><label><input type="radio" name="difficulty" value="easy" checked><span><b>Easy</b><small>19 min</small></span></label><label><input type="radio" name="difficulty" value="medium"><span><b>Medium</b><small>24 min</small></span></label><label><input type="radio" name="difficulty" value="hard"><span><b>Hard</b><small>28 min</small></span></label></div><p id="levelDescription" class="muted preset-description"></p></fieldset><div class="setting"><label for="ropeRoutine">Rope routine</label><select id="ropeRoutine"><option value="steady">Steady rhythm</option><option value="mixed">Mixed footwork</option></select></div><p class="muted preset-description" id="ropeDescription"></p><div class="setting"><label for="legRoutine">Leg routine</label><select id="legRoutine"><option value="stability">Runner stability</option><option value="strength">Glutes & legs</option></select></div><p class="muted preset-description" id="legDescription"></p><p class="muted"><strong>Orange band only</strong> · Light resistance for active recovery. Standing exercises only; no wall or mat. Warm-up and cool-down included.</p><button id="apply" class="primary">Apply and restart</button><p class="muted">Changing these settings resets the workout.</p><button id="reset" class="secondary settings-reset">↺ Restart current workout</button></div></dialog><div id="notice" class="muted" role="status"></div>
-<div class="plan-footer"><details id="overview"><summary><span>Workout overview</span><span id="overviewSummary" class="overview-summary"></span></summary><div class="overview-body"><div id="overviewTotal"></div><p id="overviewStructure" class="muted"></p><div id="overviewBar" class="overview-bar" aria-hidden="true"></div><div id="overviewBreakdown" class="overview-breakdown"></div><p class="muted overview-note">Timed activity only · preparation and breaks excluded.</p><div class="overview-section"><h3>Training goals</h3><p>Build cardiovascular endurance, foot coordination, ankle stability and hip strength to support running.</p><h3>Target effort</h3><p>Jump rope at a comfortable, moderate effort (5–6/10). Keep the orange band exercises easy so your breathing can recover.</p><p>Rest as long as needed before starting the next exercise. Stop if you feel knee or Achilles pain.</p></div></div></details></div><p class="muted">Timers and written instructions work offline after caching. Reference photos need an internet connection. Voice cues randomly switch between standard French, Québec French, standard German and Bavarian-style German when the regional audio pack is available. Keep this page open for audio cues; coaching audio works offline after caching; background playback depends on your phone.</p></main>
+<div class="plan-footer"><details id="overview"><summary><span>Workout overview</span><span id="overviewSummary" class="overview-summary"></span></summary><div class="overview-body"><div id="overviewTotal"></div><p id="overviewStructure" class="muted"></p><div id="overviewBar" class="overview-bar" aria-hidden="true"></div><div id="overviewBreakdown" class="overview-breakdown"></div><p class="muted overview-note">Timed activity only · preparation and breaks excluded.</p><div class="overview-section"><h3>Training goals</h3><p>Build cardiovascular endurance, foot coordination, ankle stability and hip strength to support running.</p><h3>Target effort</h3><p>Jump rope at a comfortable, moderate effort (5–6/10). Keep the orange band exercises easy so your breathing can recover.</p><p>Rest as long as needed before starting the next exercise. Stop if you feel knee or Achilles pain.</p></div></div></details></div><button id="vocabToggle" class="secondary vocab-toggle" aria-pressed="false"><span>♫ German vocabulary</span><strong id="vocabState">Off</strong></button><p class="muted">Timers and written instructions work offline after caching. Reference photos need an internet connection. Voice cues randomly switch between standard French, Québec French, standard German and Bavarian-style German when the regional audio pack is available. Keep this page open for audio cues; coaching audio works offline after caching; background playback depends on your phone.</p></main>
 <script src="./voice-clips.js"></script>
+<script src="./vocabulary-clips.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);const fmt=s=>{s=Math.max(0,Math.ceil(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
@@ -227,6 +228,8 @@ function build(){activeConfig={level:chosenLevel(),rope:$('ropeRoutine').value,l
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 let mediaTone=null,voicePrimed=false,activeUtterance=null,mediaKind='',queuedVoice=null;
 const recordedVoices=window.ROPE_VOICE_CLIPS||null;
+const vocabClips=window.ROPE_VOCAB_CLIPS||[];
+let vocabEnabled=false,vocabBag=[],vocabCurrent=null,vocabNext=0;
 const toneCache=new Map();
 function toneURL(freq){
  if(toneCache.has(freq))return toneCache.get(freq);
@@ -240,16 +243,17 @@ function toneURL(freq){
 function setPlaybackSession(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}}
 function webBeep(freq){if(!audio||audio.state!=='running')return;try{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=freq;g.gain.setValueAtTime(.17,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.27);o.connect(g);g.connect(audio.destination);o.onended=()=>{o.disconnect();g.disconnect()};o.start();o.stop(audio.currentTime+.28)}catch(e){}}
 function playCoachMedia(url,kind,freq=800){
+ if(mediaKind==='vocab'&&kind!=='vocab')stopVocabulary(true);
  try{
   setPlaybackSession();
-  if(!mediaTone){mediaTone=new Audio();mediaTone.preload='auto';mediaTone.playsInline=true;mediaTone.onended=()=>{mediaKind='';if(queuedVoice){const next=queuedVoice;queuedVoice=null;playCoachMedia(next,'voice')}};}
+  if(!mediaTone){mediaTone=new Audio();mediaTone.preload='auto';mediaTone.playsInline=true;mediaTone.onended=()=>{const previous=mediaKind;mediaKind='';if(previous==='vocab'){vocabCurrent=null;vocabNext=performance.now()+1500;}if(queuedVoice){const next=queuedVoice;queuedVoice=null;playCoachMedia(next,'voice')}};}
   mediaKind=kind;
   if(mediaTone.src!==url)mediaTone.src=url;else mediaTone.currentTime=0;
-  const p=mediaTone.play();if(p&&p.catch)p.catch(e=>{if(e.name!=='AbortError'){if(kind==='beep')webBeep(freq);else $('notice').textContent='Voice playback blocked. Check media volume and reopen the app.';}});
- }catch(e){if(kind==='beep')webBeep(freq)}
+  const p=mediaTone.play();if(p&&p.catch)p.catch(e=>{if(e.name!=='AbortError'){if(kind==='beep')webBeep(freq);else if(kind==='vocab'){stopVocabulary(true);vocabNext=performance.now()+4000;}else $('notice').textContent='Voice playback blocked. Check media volume and reopen the app.';}});
+ }catch(e){if(kind==='beep')webBeep(freq);else if(kind==='vocab'){stopVocabulary(true);vocabNext=performance.now()+4000;}}
 }
 function beep(freq=800){
- if(!isIOS&&!recordedVoices){webBeep(freq);return}
+ if(!isIOS&&!recordedVoices&&!vocabEnabled){webBeep(freq);return}
  playCoachMedia(toneURL(freq),'beep',freq);
 }
 function primeVoice(){
@@ -267,7 +271,7 @@ const voiceLines={
  workout:{"fr":["Bravo, séance terminée !","Bien joué, tu as fini ton entraînement !"],"de":["Glückwunsch, Training geschafft!","Stark gemacht, du bist fertig!"],"qc":["Toute une séance, bravo !","T'as fini ton entraînement, solide !"],"by":["Sauba, des Training is g'schafft!","Respekt, du host's packt!"]},
  preview:{"fr":["Prêt pour l'entraînement ?"],"de":["Bereit fürs Training?"],"qc":["T'es prêt ? On part ça !"],"by":["Samma bereit fürs Training?"]}
 };
-function cancelVoice(){queuedVoice=null;if(mediaKind==='voice'&&mediaTone){mediaTone.pause();mediaKind=''}if(synth&&!recordedVoices)try{synth.cancel()}catch(e){}}
+function cancelVoice(){stopVocabulary(true);queuedVoice=null;if(mediaKind==='voice'&&mediaTone){mediaTone.pause();mediaKind=''}if(synth&&!recordedVoices)try{synth.cancel()}catch(e){}}
 function speakCue(kind){
  const available=Object.keys(voiceLines[kind]).filter(k=>recordedVoices?recordedVoices[kind]?.[k]?.length===voiceLines[kind][k].length:k==='fr'||k==='de');const languages=available.length?available:['fr','de'];const lang=languages[Math.floor(Math.random()*languages.length)],pool=voiceLines[kind][lang],choices=pool.filter(x=>x!==lastPhrase),phrase=(choices.length?choices:pool)[Math.floor(Math.random()*(choices.length||pool.length))];lastPhrase=phrase;
  if(recordedVoices){const clip=recordedVoices[kind]?.[lang]?.[pool.indexOf(phrase)];if(clip){if(mediaKind==='beep'&&mediaTone&&!mediaTone.ended){queuedVoice=clip}else playCoachMedia(clip,'voice');return}}
@@ -283,6 +287,32 @@ function speakCue(kind){
  }catch(e){$('notice').textContent='Voice unavailable in this browser. Beeps remain active.'}
 }
 if(synth)synth.getVoices();
+function stopVocabulary(retry=false){
+ if(mediaKind==='vocab'&&mediaTone){mediaKind='';mediaTone.pause();if(retry&&vocabCurrent!==null)vocabBag.push(vocabCurrent);}
+ vocabCurrent=null;vocabNext=performance.now()+1500;
+}
+function drawVocab(){
+ if(!vocabBag.length){vocabBag=Array.from({length:vocabClips.length},(_,i)=>i);for(let i=vocabBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[vocabBag[i],vocabBag[j]]=[vocabBag[j],vocabBag[i]];}}
+ return vocabBag.pop();
+}
+function tickVocabulary(){
+ if(!vocabEnabled||!running||preparing||!vocabClips.length||document.visibilityState!=='visible')return;
+ if(mediaKind||queuedVoice||performance.now()<vocabNext)return;
+ const s=steps[idx],untilCue=half?left:Math.max(0,left-s.d/2);
+ if(!vocabBag.length&&vocabCurrent!==null)return;
+ const i=drawVocab(),clip=vocabClips[i];
+ if(!clip||untilCue<clip.seconds+0.6){vocabBag.push(i);return;}
+ vocabCurrent=i;playCoachMedia(clip.audio,'vocab');
+}
+function updateVocabButton(){
+ $('vocabToggle').setAttribute('aria-pressed',String(vocabEnabled));
+ $('vocabState').textContent=vocabEnabled?'On':'Off';
+}
+$('vocabToggle').onclick=()=>{
+ if(!vocabClips.length){$('notice').textContent='Vocabulary audio is not cached yet. Reopen online and try again.';return;}
+ vocabEnabled=!vocabEnabled;updateVocabButton();
+ if(!vocabEnabled)stopVocabulary(true);else{unlockAudio();vocabNext=0;tickVocabulary();}
+};
 function signal(){beep(900);if(navigator.vibrate)try{navigator.vibrate(140)}catch(e){}}
 function renderOverview(){
  const l=LEVELS[activeConfig.level];
@@ -313,8 +343,8 @@ const QUICK={mobility:['Circle each ankle.','10 slow calf raises.','Hip circles 
 function paint(force=false){const s=steps[idx];$('player').hidden=finished;$('finish').style.display=finished?'block':'none';if(finished){$('result').textContent=`${done.size} exercises completed, ${skipped.size} skipped. Timed activity: ${fmt(sessionSeconds)}.`}if(finished){renderSchedule();return} const prepLeft=preparing?Math.max(0,(prepDeadline-performance.now())/1000):0;$('timer').classList.toggle('preparing',preparing);$('prepNote').hidden=!preparing;$('prepNote').textContent=preparing?'Extra time · '+fmt(left)+' follows':'';$('clock').textContent=preparing?String(Math.max(1,Math.ceil(prepLeft))):fmt(left);$('arc').setAttribute('stroke-dashoffset',452.389*(1-(preparing?Math.min(1,prepLeft/3):left/s.d)));$('arc').style.stroke=preparing?'#d89a2b':'var(--green)';$('state').textContent=preparing?'Get ready':running?(half&&s.half?'Switch legs':'In progress'):left<s.d?'Paused':'Ready when you are';$('play').textContent=preparing?'Cancel':running?'Ⅱ Pause':left<s.d?'▶ Resume':'▶ Start';$('prev').disabled=idx===0;$('skip').textContent='Skip ›';if(lastPaint!==idx||force){$('phase').textContent=phase(s);$('stepnum').textContent=s.p?`Exercise ${s.p} / ${LEVELS[activeConfig.level].pairs*2}`:s.r===0?`Exercise ${idx+1} / 2`:'Final exercise';$('exercise').textContent=s.name;$('placement').textContent=s.type==='band'?(s.placement.startsWith('Around')?'Around ankles':'Above knees'):s.placement.replace('No band · ','').replace(/^./,c=>c.toUpperCase());renderMedia(s);renderBandChoice(s);$('quickHow').replaceChildren();for(const t of QUICK[s.k]||s.how){const li=document.createElement('li');li.textContent=t;$('quickHow').append(li)}lastPaint=idx;renderSchedule();}}
 function stopRun(){if(running){sessionSeconds+=Math.max(0,Math.min(left,(performance.now()-runStarted)/1000));running=false;}}
 function reset(){cancelVoice();preparing=false;prepNumber=0;running=false;finished=false;idx=0;left=steps[0].d;half=false;done=new Set();skipped=new Set();sessionSeconds=0;lastPaint=-1;paint(true)}
-function advance(complete){preparing=false;prepNumber=0;const s=steps[idx];if(running){sessionSeconds+=Math.max(0,Math.min((deadline-runStarted)/1000,(performance.now()-runStarted)/1000));running=false;}if(complete){done.add(idx);skipped.delete(idx);signal();speakCue(idx===steps.length-1?"workout":s.r>=1&&s.r<=3&&s.p===LEVELS[activeConfig.level].pairs*2?"set":"finish");}else{cancelVoice();if(!done.has(idx))skipped.add(idx);}if(idx===steps.length-1){finished=true;left=0;paint(true);return}idx++;left=steps[idx].d;half=false;lastPaint=-1;paint(true);}
-function tick(){if(preparing){const now=performance.now();if(now>=prepDeadline){preparing=false;prepNumber=0;running=true;runStarted=now;deadline=now+left*1000;beep(1050);speakCue('start');if(navigator.vibrate)try{navigator.vibrate(140)}catch(e){}paint();return}const n=Math.ceil((prepDeadline-now)/1000);if(n!==prepNumber){prepNumber=n;beep(520)}paint();return}if(!running)return;const s=steps[idx];left=Math.max(0,(deadline-performance.now())/1000);if(left<=0){advance(true);return}if(!half&&left<=s.d/2){half=true;beep(1150);speakCue(s.half?"switch":"half");if(navigator.vibrate)try{navigator.vibrate([70,50,70])}catch(e){}}paint()}
+function advance(complete){stopVocabulary(true);preparing=false;prepNumber=0;const s=steps[idx];if(running){sessionSeconds+=Math.max(0,Math.min((deadline-runStarted)/1000,(performance.now()-runStarted)/1000));running=false;}if(complete){done.add(idx);skipped.delete(idx);signal();speakCue(idx===steps.length-1?"workout":s.r>=1&&s.r<=3&&s.p===LEVELS[activeConfig.level].pairs*2?"set":"finish");}else{cancelVoice();if(!done.has(idx))skipped.add(idx);}if(idx===steps.length-1){finished=true;left=0;paint(true);return}idx++;left=steps[idx].d;half=false;lastPaint=-1;paint(true);}
+function tick(){if(preparing){const now=performance.now();if(now>=prepDeadline){preparing=false;prepNumber=0;running=true;runStarted=now;deadline=now+left*1000;beep(1050);speakCue('start');if(navigator.vibrate)try{navigator.vibrate(140)}catch(e){}paint();return}const n=Math.ceil((prepDeadline-now)/1000);if(n!==prepNumber){prepNumber=n;beep(520)}paint();return}if(!running){if(mediaKind==='vocab')stopVocabulary(true);return;}const s=steps[idx];left=Math.max(0,(deadline-performance.now())/1000);if(left<=0){advance(true);return}if(!half&&left<=s.d/2){half=true;beep(1150);speakCue(s.half?"switch":"half");if(navigator.vibrate)try{navigator.vibrate([70,50,70])}catch(e){}}tickVocabulary();paint()}
 $('play').onclick=()=>{if(preparing){preparing=false;prepNumber=0;cancelVoice();if(mediaTone)mediaTone.pause();paint();return}if(running){tick();if(running){sessionSeconds+=Math.max(0,(performance.now()-runStarted)/1000);running=false;cancelVoice();}paint();return}if(finished)return;unlockAudio();lock();cancelVoice();preparing=true;prepDeadline=performance.now()+3000;prepNumber=3;beep(520);primeVoice();paint();};$('skip').onclick=()=>advance(false);$('prev').onclick=()=>{if(idx===0)return;preparing=false;prepNumber=0;cancelVoice();if(running){sessionSeconds+=Math.max(0,(performance.now()-runStarted)/1000);running=false;}idx--;left=steps[idx].d;half=false;done.delete(idx);skipped.delete(idx);lastPaint=-1;paint(true)};
 $('settingsJump').onclick=()=>{restoreSettings();$('config').showModal()};$('closeSettings').onclick=()=>{$('config').close()};$('reset').onclick=()=>{if(confirm('Restart the entire workout?')){restoreSettings();reset();$('config').close();window.scrollTo({top:0,behavior:'smooth'})}};$('again').onclick=reset;$('apply').onclick=()=>{if((done.size||skipped.size||running||preparing||left!==steps[idx]?.d)&&!confirm('Replace the current workout?'))return;build();$('config').close();window.scrollTo({top:0,behavior:'smooth'})};
 function unlockAudio(){setPlaybackSession();try{const A=window.AudioContext||window.webkitAudioContext;if(A){if(!audio||audio.state==='closed')audio=new A();if(audio.state!=='running')audio.resume().catch(()=>{});}}catch(e){}}
@@ -324,7 +354,7 @@ async function lock(){
  wakePending=true;
  try{const held=await navigator.wakeLock.request('screen');wakeLock=held;held.addEventListener('release',()=>{if(wakeLock===held)wakeLock=null;});}catch(e){}finally{wakePending=false}
 }
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){setPlaybackSession();tick();lock()}else if(isIOS){voicePrimed=false}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){setPlaybackSession();tick();lock()}else{stopVocabulary(true);if(isIOS)voicePrimed=false;}});
 window.addEventListener('pageshow',lock);
 document.addEventListener('pointerdown',lock,{passive:true});
 build();lock();setInterval(tick,120);
