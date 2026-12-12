@@ -1,0 +1,41 @@
+name: Build voice clips
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-voice-clips.yml'
+permissions:
+  contents: write
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg
+      - name: Generate the voice bank
+        run: |
+          node -e "const fs=require('fs');const h=fs.readFileSync('index.html','utf8');const m=h.match(/const voiceLines=(\\{[\\s\\S]*?\\n\\});/);if(!m)throw Error('Missing voice lines');fs.writeFileSync('/tmp/voice-lines.json',JSON.stringify(Function('return '+m[1])()))"
+          python3 - <<'PY'
+          import json, subprocess, base64, tempfile, pathlib
+          lines=json.load(open('/tmp/voice-lines.json'))
+          clips={}
+          with tempfile.TemporaryDirectory() as d:
+              for kind, langs in lines.items():
+                  clips[kind]={}
+                  for lang, phrases in langs.items():
+                      clips[kind][lang]=[]
+                      for phrase in phrases:
+                          wav=pathlib.Path(d)/'voice.wav'
+                          mp3=pathlib.Path(d)/'voice.mp3'
+                          subprocess.run(['espeak-ng','-v',lang,'-s','165','-w',str(wav),phrase],check=True)
+                          subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(wav),'-ac','1','-ar','24000','-b:a','32k',str(mp3)],check=True)
+                          clips[kind][lang].append('data:audio/mpeg;base64,'+base64.b64encode(mp3.read_bytes()).decode())
+          pathlib.Path('voice-clips.js').write_text('window.ROPE_VOICE_CLIPS='+json.dumps(clips,separators=(',',':'))+';\n')
+          PY
+      - name: Commit voice clips
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add voice-clips.js
+          git diff --cached --quiet || git commit -m 'Generate offline coaching audio'
+          git push
