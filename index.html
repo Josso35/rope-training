@@ -149,6 +149,7 @@ main{padding:8px 12px calc(14px + env(safe-area-inset-bottom))}
 <dialog id="config" aria-labelledby="settingsTitle"><div class="row"><h2 id="settingsTitle">Customize workout</h2><button id="closeSettings" class="secondary" aria-label="Close settings">✕</button></div><div id="settings"><fieldset class="difficulty"><legend>Difficulty</legend><div class="level-options"><label><input type="radio" name="difficulty" value="easy" checked><span><b>Easy</b><small>19 min</small></span></label><label><input type="radio" name="difficulty" value="medium"><span><b>Medium</b><small>24 min</small></span></label><label><input type="radio" name="difficulty" value="hard"><span><b>Hard</b><small>28 min</small></span></label></div><p id="levelDescription" class="muted preset-description"></p></fieldset><div class="setting"><label for="ropeRoutine">Rope routine</label><select id="ropeRoutine"><option value="steady">Steady rhythm</option><option value="mixed">Mixed footwork</option></select></div><p class="muted preset-description" id="ropeDescription"></p><div class="setting"><label for="legRoutine">Leg routine</label><select id="legRoutine"><option value="stability">Runner stability</option><option value="strength">Glutes & legs</option></select></div><p class="muted preset-description" id="legDescription"></p><p class="muted"><strong>Orange band only</strong> · Light resistance for active recovery. Standing exercises only; no wall or mat. Warm-up and cool-down included.</p><button id="apply" class="primary">Apply and restart</button><p class="muted">Changing these settings resets the workout.</p><button id="reset" class="secondary settings-reset">↺ Restart current workout</button></div></dialog><div id="notice" class="muted" role="status"></div>
 <div class="plan-footer"><details id="overview"><summary><span>Workout overview</span><span id="overviewSummary" class="overview-summary"></span></summary><div class="overview-body"><div id="overviewTotal"></div><p id="overviewStructure" class="muted"></p><div id="overviewBar" class="overview-bar" aria-hidden="true"></div><div id="overviewBreakdown" class="overview-breakdown"></div><p class="muted overview-note">Timed activity only · preparation and breaks excluded.</p><div class="overview-section"><h3>Training goals</h3><p>Build cardiovascular endurance, foot coordination, ankle stability and hip strength to support running.</p><h3>Target effort</h3><p>Jump rope at a comfortable, moderate effort (5–6/10). Keep the orange band exercises easy so your breathing can recover.</p><p>Rest as long as needed before starting the next exercise. Stop if you feel knee or Achilles pain.</p></div></div></details></div><section class="vocab-panel"><div class="vocab-label">♫ Vocabulary</div><div class="vocab-options" role="group" aria-label="Vocabulary direction"><button id="vocabOff" class="secondary" aria-pressed="true">Off</button><button id="vocabDeFr" class="secondary" aria-pressed="false">DE → FR</button><button id="vocabFrDe" class="secondary" aria-pressed="false">FR → DE</button></div><p id="vocabNotice" class="muted" role="status" hidden></p></section><p class="muted">Timers and written instructions work offline after caching. Reference photos need an internet connection. Voice cues randomly switch between standard French, Québec French, standard German and Bavarian-style German when the regional audio pack is available. Keep this page open for audio cues; coaching audio works offline after caching; background playback depends on your phone.</p></main>
 <script src="./voice-clips.js"></script>
+<script src="./cue-clips.js"></script>
 <script src="./vocabulary-clips.js"></script>
 <script>
 'use strict';
@@ -232,7 +233,8 @@ function build(){activeConfig={level:chosenLevel(),rope:$('ropeRoutine').value,l
 // iOS Home Screen apps can lose Web Audio output. Use a reusable native media element
 // for the beeps on iOS; all tone data is generated locally and works offline.
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-let mediaTone=null,voicePrimed=false,activeUtterance=null,mediaKind='',queuedVoice=null;
+let mediaTone=null,voicePrimed=false,activeUtterance=null,mediaKind='',queuedVoice=null,playToken=0,activeSource=null,activeGain=null;
+const decodedClips=new Map();
 const recordedVoices=window.ROPE_VOICE_CLIPS||null;
 const vocabClips=window.ROPE_VOCAB_CLIPS||[];
 let vocabEnabled=false,vocabDirection='off',vocabBag=[],vocabCurrent=null,vocabNext=0;
@@ -254,15 +256,16 @@ function cueSamples(key){
  for(const [freq,start,dur,level] of notes){
   const offset=Math.round(start*rate),length=Math.round(dur*rate);
   for(let i=0;i<length;i++){
-   const t=i/rate,progress=t/dur,attack=Math.min(1,t/.004),release=Math.min(1,(dur-t)/.035),env=attack*release*Math.exp(-progress*2.6);
+   const t=i/rate,progress=t/dur,attack=Math.sin(Math.PI/2*Math.min(1,t/.016))**2,release=Math.sin(Math.PI/2*Math.min(1,(dur-t)/.045))**2,env=attack*release*Math.exp(-progress*2.3);
    const p=2*Math.PI*freq*t;
-   const wave=.84*Math.sin(p)+.12*Math.sin(2*p)*Math.exp(-t*22)+.04*Math.sin(3*p)*Math.exp(-t*38);
-   samples[offset+i]+=.68*level*env*wave;
+   const wave=.96*Math.sin(p)+.04*Math.sin(2*p)*Math.exp(-t*22);
+   samples[offset+i]+=.46*level*env*wave;
   }
  }
  sampleCache.set(key,samples);return samples;
 }
 function toneURL(key){
+ if(window.ROPE_CUE_CLIPS?.[key])return window.ROPE_CUE_CLIPS[key];
  if(toneCache.has(key))return toneCache.get(key);
  const rate=24000,samples=cueSamples(key),b=new Uint8Array(44+samples.length*2),v=new DataView(b.buffer);
  const str=(at,s)=>{for(let i=0;i<s.length;i++)b[at+i]=s.charCodeAt(i)};
@@ -273,18 +276,51 @@ function toneURL(key){
 }
 function setPlaybackSession(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}}
 function webBeep(key){if(!audio||audio.state!=='running')return;try{const samples=cueSamples(key),buffer=audio.createBuffer(1,samples.length,24000);buffer.getChannelData(0).set(samples);const source=audio.createBufferSource();source.buffer=buffer;source.connect(audio.destination);source.onended=()=>source.disconnect();source.start()}catch(e){}}
+// Keep a single continuous Web Audio output on Android; preserve the proven
+// native media path on iOS, with a matching mastered format for every clip.
+function stopPlayback(){
+ ++playToken;
+ if(activeSource){try{const t=audio.currentTime;activeGain.gain.cancelScheduledValues(t);activeGain.gain.setTargetAtTime(0,t,.008);activeSource.stop(t+.04)}catch(e){}activeSource=null;activeGain=null;}
+ if(mediaTone&&!mediaTone.paused)mediaTone.pause();
+ mediaKind='';
+}
+function finishPlayback(token){
+ if(token!==playToken)return;
+ const previous=mediaKind;activeSource=null;activeGain=null;
+ if(previous==='vocab'){vocabCurrent=null;vocabNext=performance.now()+1500;}
+ if(queuedVoice){const next=queuedVoice;queuedVoice=null;mediaKind='transition';setTimeout(()=>{if(token===playToken)playCoachMedia(next,'voice')},110);}
+ else mediaKind='';
+}
+function decodedAudio(url){
+ if(decodedClips.has(url))return decodedClips.get(url);
+ const raw=atob(url.slice(url.indexOf(',')+1)),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+ const p=audio.decodeAudioData(bytes.buffer).catch(e=>{decodedClips.delete(url);throw e});
+ decodedClips.set(url,p);if(decodedClips.size>24)decodedClips.delete(decodedClips.keys().next().value);return p;
+}
+function playNative(url,kind,token){
+ if(!mediaTone){mediaTone=new Audio();mediaTone.preload='auto';mediaTone.playsInline=true;}
+ mediaTone.onended=()=>finishPlayback(token);
+ if(mediaTone.src!==url)mediaTone.src=url;else mediaTone.currentTime=0;
+ const p=mediaTone.play();
+ if(p&&p.catch)p.catch(e=>{if(token!==playToken)return;if(kind==='vocab'){stopVocabulary(true);vocabNext=performance.now()+4000;}else{finishPlayback(token);if(kind==='voice'&&e.name!=='AbortError')$('notice').textContent='Voice playback blocked. Check media volume and reopen the app.';}});
+}
 function playCoachMedia(url,kind,freq='half'){
  if(mediaKind==='vocab'&&kind!=='vocab')stopVocabulary(true);
- try{
-  setPlaybackSession();
-  if(!mediaTone){mediaTone=new Audio();mediaTone.preload='auto';mediaTone.playsInline=true;mediaTone.onended=()=>{const previous=mediaKind;mediaKind='';if(previous==='vocab'){vocabCurrent=null;vocabNext=performance.now()+1500;}if(queuedVoice){const next=queuedVoice;queuedVoice=null;playCoachMedia(next,'voice')}};}
-  mediaKind=kind;
-  if(mediaTone.src!==url)mediaTone.src=url;else mediaTone.currentTime=0;
-  const p=mediaTone.play();if(p&&p.catch)p.catch(e=>{if(e.name!=='AbortError'){if(kind==='beep')webBeep(freq);else if(kind==='vocab'){stopVocabulary(true);vocabNext=performance.now()+4000;}else $('notice').textContent='Voice playback blocked. Check media volume and reopen the app.';}});
- }catch(e){if(kind==='beep')webBeep(freq);else if(kind==='vocab'){stopVocabulary(true);vocabNext=performance.now()+4000;}}
+ if(mediaKind!=='transition')queuedVoice=null;
+ stopPlayback();const token=playToken;mediaKind=kind;
+ if(!isIOS&&audio?.state==='running'){
+  const bufferPromise=kind==='beep'?Promise.resolve((()=>{const s=cueSamples(freq),b=audio.createBuffer(1,s.length,24000);b.getChannelData(0).set(s);return b})()):decodedAudio(url);
+  bufferPromise.then(buffer=>{
+   if(token!==playToken)return;
+   const source=audio.createBufferSource(),gain=audio.createGain(),t=audio.currentTime+.012,d=buffer.duration;
+   source.buffer=buffer;source.connect(gain);gain.connect(audio.destination);
+   const level=kind==='beep'?.78:.72;
+   gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(level,t+.012);gain.gain.setValueAtTime(level,t+Math.max(.012,d-.025));gain.gain.linearRampToValueAtTime(0,t+d);
+   activeSource=source;activeGain=gain;source.onended=()=>{source.disconnect();gain.disconnect();finishPlayback(token)};source.start(t);
+  }).catch(()=>{if(token===playToken)playNative(url,kind,token)});
+ }else try{playNative(url,kind,token)}catch(e){if(token===playToken)finishPlayback(token)}
 }
 function beep(freq='half'){
- if(!isIOS&&!recordedVoices&&!vocabEnabled){webBeep(freq);return}
  playCoachMedia(toneURL(freq),'beep',freq);
 }
 function primeVoice(){
@@ -302,10 +338,10 @@ const voiceLines={
  workout:{"fr":["Bravo, séance terminée !","Bien joué, tu as fini ton entraînement !"],"de":["Glückwunsch, Training geschafft!","Stark gemacht, du bist fertig!"],"qc":["Toute une séance, bravo !","T'as fini ton entraînement, solide !"],"by":["Sauba, des Training is g'schafft!","Respekt, du host's packt!"]},
  preview:{"fr":["Prêt pour l'entraînement ?"],"de":["Bereit fürs Training?"],"qc":["T'es prêt ? On part ça !"],"by":["Samma bereit fürs Training?"]}
 };
-function cancelVoice(){stopVocabulary(true);queuedVoice=null;if(mediaKind==='voice'&&mediaTone){mediaTone.pause();mediaKind=''}if(synth&&!recordedVoices)try{synth.cancel()}catch(e){}}
+function cancelVoice(){stopVocabulary(true);queuedVoice=null;if(mediaKind==='voice'||mediaKind==='transition'||mediaKind==='beep')stopPlayback();if(synth&&!recordedVoices)try{synth.cancel()}catch(e){}}
 function speakCue(kind){
  const available=Object.keys(voiceLines[kind]).filter(k=>recordedVoices?recordedVoices[kind]?.[k]?.length===voiceLines[kind][k].length:k==='fr'||k==='de');const languages=available.length?available:['fr','de'];const lang=languages[Math.floor(Math.random()*languages.length)],pool=voiceLines[kind][lang],choices=pool.filter(x=>x!==lastPhrase),phrase=(choices.length?choices:pool)[Math.floor(Math.random()*(choices.length||pool.length))];lastPhrase=phrase;
- if(recordedVoices){const clip=recordedVoices[kind]?.[lang]?.[pool.indexOf(phrase)];if(clip){if(mediaKind==='beep'&&mediaTone&&!mediaTone.ended){queuedVoice=clip}else playCoachMedia(clip,'voice');return}}
+ if(recordedVoices){const clip=recordedVoices[kind]?.[lang]?.[pool.indexOf(phrase)];if(clip){if(mediaKind==='beep'){queuedVoice=clip}else playCoachMedia(clip,'voice');return}}
  if(!voiceOn||!synth)return;
  try{
   cancelVoice();
@@ -319,7 +355,7 @@ function speakCue(kind){
 }
 if(synth)synth.getVoices();
 function stopVocabulary(retry=false){
- if(mediaKind==='vocab'&&mediaTone){mediaKind='';mediaTone.pause();if(retry&&vocabCurrent!==null)vocabBag.push(vocabCurrent);}
+ if(mediaKind==='vocab'){stopPlayback();if(retry&&vocabCurrent!==null)vocabBag.push(vocabCurrent);}
  vocabCurrent=null;vocabNext=performance.now()+1500;
 }
 function drawVocab(){
@@ -378,7 +414,7 @@ function stopRun(){if(running){sessionSeconds+=Math.max(0,Math.min(left,(perform
 function reset(){cancelVoice();preparing=false;prepNumber=0;running=false;finished=false;idx=0;left=steps[0].d;half=false;done=new Set();skipped=new Set();sessionSeconds=0;lastPaint=-1;paint(true)}
 function advance(complete){stopVocabulary(true);preparing=false;prepNumber=0;const s=steps[idx];if(running){sessionSeconds+=Math.max(0,Math.min((deadline-runStarted)/1000,(performance.now()-runStarted)/1000));running=false;}if(complete){done.add(idx);skipped.delete(idx);const cue=idx===steps.length-1?'workout':s.r>=1&&s.r<=3&&s.p===LEVELS[activeConfig.level].pairs*2?'set':'finish';signal(cue);speakCue(cue);}else{cancelVoice();if(!done.has(idx))skipped.add(idx);}if(idx===steps.length-1){finished=true;left=0;paint(true);return}idx++;left=steps[idx].d;half=false;lastPaint=-1;paint(true);}
 function tick(){if(preparing){const now=performance.now();if(now>=prepDeadline){preparing=false;prepNumber=0;running=true;runStarted=now;deadline=now+left*1000;beep('start');speakCue('start');if(navigator.vibrate)try{navigator.vibrate(140)}catch(e){}paint();return}const n=Math.ceil((prepDeadline-now)/1000);if(n!==prepNumber){prepNumber=n;beep('prep'+n)}paint();return}if(!running){if(mediaKind==='vocab')stopVocabulary(true);return;}const s=steps[idx];left=Math.max(0,(deadline-performance.now())/1000);if(left<=0){advance(true);return}if(!half&&left<=s.d/2){half=true;beep('half');speakCue(s.half?"switch":"half");if(navigator.vibrate)try{navigator.vibrate([70,50,70])}catch(e){}}tickVocabulary();paint()}
-$('play').onclick=()=>{if(preparing){preparing=false;prepNumber=0;cancelVoice();if(mediaTone)mediaTone.pause();paint();return}if(running){tick();if(running){sessionSeconds+=Math.max(0,(performance.now()-runStarted)/1000);running=false;cancelVoice();}paint();return}if(finished)return;unlockAudio();lock();cancelVoice();preparing=true;prepDeadline=performance.now()+3000;prepNumber=3;beep('prep3');primeVoice();paint();};$('skip').onclick=()=>advance(false);$('prev').onclick=()=>{if(idx===0)return;preparing=false;prepNumber=0;cancelVoice();if(running){sessionSeconds+=Math.max(0,(performance.now()-runStarted)/1000);running=false;}idx--;left=steps[idx].d;half=false;done.delete(idx);skipped.delete(idx);lastPaint=-1;paint(true)};
+$('play').onclick=()=>{if(preparing){preparing=false;prepNumber=0;cancelVoice();paint();return}if(running){tick();if(running){sessionSeconds+=Math.max(0,(performance.now()-runStarted)/1000);running=false;cancelVoice();}paint();return}if(finished)return;unlockAudio();lock();cancelVoice();preparing=true;prepDeadline=performance.now()+3000;prepNumber=3;beep('prep3');primeVoice();paint();};$('skip').onclick=()=>advance(false);$('prev').onclick=()=>{if(idx===0)return;preparing=false;prepNumber=0;cancelVoice();if(running){sessionSeconds+=Math.max(0,(performance.now()-runStarted)/1000);running=false;}idx--;left=steps[idx].d;half=false;done.delete(idx);skipped.delete(idx);lastPaint=-1;paint(true)};
 $('settingsJump').onclick=()=>{restoreSettings();$('config').showModal()};$('closeSettings').onclick=()=>{$('config').close()};$('reset').onclick=()=>{if(confirm('Restart the entire workout?')){restoreSettings();reset();$('config').close();window.scrollTo({top:0,behavior:'smooth'})}};$('again').onclick=reset;$('apply').onclick=()=>{if((done.size||skipped.size||running||preparing||left!==steps[idx]?.d)&&!confirm('Replace the current workout?'))return;build();$('config').close();window.scrollTo({top:0,behavior:'smooth'})};
 function unlockAudio(){setPlaybackSession();try{const A=window.AudioContext||window.webkitAudioContext;if(A){if(!audio||audio.state==='closed')audio=new A();if(audio.state!=='running')audio.resume().catch(()=>{});}}catch(e){}}
 async function lock(){
