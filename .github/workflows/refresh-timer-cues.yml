@@ -1,0 +1,42 @@
+name: Refresh timer cues
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/refresh-timer-cues.yml'
+permissions:
+  contents: write
+jobs:
+  cues:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Export and encode updated set chime
+        run: |
+          node <<'JS'
+          const fs=require('fs');
+          const html=fs.readFileSync('index.html','utf8');
+          const code=html.slice(html.indexOf('const CUES='),html.indexOf('function setPlaybackSession'));
+          const url=Function('window','btoa',code+"return toneURL('set')")({},s=>Buffer.from(s,'binary').toString('base64'));
+          fs.writeFileSync('/tmp/rope-set.wav',Buffer.from(url.split(',')[1],'base64'));
+          JS
+          ffmpeg -loglevel error -y -i /tmp/rope-set.wav -af 'highpass=f=65,lowpass=f=9500,apad=pad_dur=0.08' -ac 1 -ar 24000 -c:a libmp3lame -b:a 64k /tmp/rope-set.mp3
+          ffmpeg -v error -xerror -i /tmp/rope-set.mp3 -f null -
+          python3 - <<'PY'
+          import json,base64,pathlib,re
+          p=pathlib.Path('cue-clips.js')
+          prefix='window.ROPE_CUE_CLIPS='
+          cues=json.loads(p.read_text().strip()[len(prefix):-1])
+          cues['set']='data:audio/mpeg;base64,'+base64.b64encode(pathlib.Path('/tmp/rope-set.mp3').read_bytes()).decode()
+          p.write_text(prefix+json.dumps(cues,separators=(',',':'))+';\n')
+          p=pathlib.Path('sw.js')
+          p.write_text(re.sub(r'rope-training-v(\d+)',lambda m:'rope-training-v'+str(int(m[1])+1),p.read_text(),count=1))
+          PY
+      - name: Publish updated offline chime
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add cue-clips.js sw.js
+          git diff --cached --quiet || git commit -m 'Update accomplishment chime in offline audio bank'
+          git push
